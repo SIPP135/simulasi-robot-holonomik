@@ -1,3 +1,5 @@
+import "katex/dist/katex.min.css";
+import "./styles.css";
 import katex from "katex";
 import {
   DEFAULT_CAD_PARAMS,

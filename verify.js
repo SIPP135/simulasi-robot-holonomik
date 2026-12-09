@@ -10,7 +10,7 @@ import {
 } from "./src/kinematics.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const html = fs.readFileSync(path.join(__dirname, "public/index.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
 const appJs = fs.readFileSync(path.join(__dirname, "src/app.js"), "utf8");
 
 // 1. Check all DOM IDs referenced by app.js exist in index.html
