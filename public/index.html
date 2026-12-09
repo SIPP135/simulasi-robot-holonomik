@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Simulasi Kinematika 3D — Robot Holonomik 3 Roda (Deep Slate &amp; Emerald Lab)</title>
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/",
+        "katex": "./vendor/katex/katex.mjs"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <!-- FULLSCREEN 3D VIEWPORT -->
+  <div id="canvas-container"></div>
+
+  <!-- SLIM LOADING PROGRESS INDICATOR -->
+  <div class="loader-overlay" id="loader-overlay">
+    <span class="loader-label" id="loader-text">Memuat Mesh 3D GrabCAD...</span>
+    <div class="loader-track">
+      <div class="loader-fill" id="loader-fill"></div>
+    </div>
+    <span class="mono loader-pct" id="loader-pct">12%</span>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast-pill" id="toast-pill">Siap</div>
+
+  <!-- FLOATING TOP BAR (4 TAB PRESENTASI + UTILITAS + 2 TOMBOL PENDUKUNG) -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>HOLONOMIK 3-RODA LAB</span>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="1">1. Kinematika Dasar (IK &amp; FK)</button>
+      <button class="tab-btn" data-tab="2">2. Body–Earth &amp; Konsistensi</button>
+      <button class="tab-btn" data-tab="3">3. Kelayakan Gerak</button>
+      <button class="tab-btn" data-tab="4">4. Translasi–Rotasi Simultan</button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="btn-pause" title="Pause / Play (Spasi)">Pause</button>
+      <button class="icon-btn" id="btn-reset" title="Reset Posisi (R)">Reset</button>
+
+      <span class="divider-v"></span>
+
+      <button class="icon-btn" id="btn-toggle-ui" title="Sembunyikan / Tampilkan Panel UI">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span class="btn-lbl-desktop" id="lbl-toggle-ui">UI</span>
+      </button>
+
+      <button class="icon-btn" id="btn-snapshot" title="Simpan Tangkapan Layar (PNG)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+          <circle cx="12" cy="13" r="3" />
+        </svg>
+        <span class="btn-lbl-desktop">PNG</span>
+      </button>
+
+      <span class="divider-v"></span>
+
+      <button class="icon-btn indigo-btn" id="btn-modal" title="Parameter Fisik & Rumus">Parameter &amp; Rumus</button>
+      <button class="icon-btn qa-btn" id="btn-qa" data-tab="5" title="Mode Uji Bebas Q&A (Tombol 5)">Uji Bebas Q&amp;A</button>
+    </div>
+  </header>
+
+  <!-- MOBILE VIRTUAL TOUCH PAD (VISIBLE ONLY ON <= 768px) -->
+  <div class="mobile-touch-pad" id="mobile-touch-pad" aria-label="Kendali Sentuh Virtual">
+    <div class="touch-row">
+      <button class="tpad-btn rot-btn" data-touch="rot_ccw" title="Putar Kiri (CCW)">↺</button>
+      <button class="tpad-btn" data-touch="fwd" title="Maju">▲</button>
+      <button class="tpad-btn rot-btn" data-touch="rot_cw" title="Putar Kanan (CW)">↻</button>
+    </div>
+    <div class="touch-row">
+      <button class="tpad-btn" data-touch="left" title="Geser Kiri">◀</button>
+      <button class="tpad-btn stop-btn" data-touch="stop" title="Stop">■</button>
+      <button class="tpad-btn" data-touch="right" title="Geser Kanan">▶</button>
+    </div>
+    <div class="touch-row">
+      <button class="tpad-btn" data-touch="back" title="Mundur">▼</button>
+    </div>
+  </div>
+
+  <!-- HUD STAGE (Desktop: Floating Left/Right | Mobile <= 768px: Scrollable Bottom Sheet max 45vh) -->
+  <div class="hud-stage" id="hud-stage">
+    <div class="mobile-sheet-header">
+      <div class="sheet-pills">
+        <button class="sheet-pill active" data-sheet="controls">Kontrol</button>
+        <button class="sheet-pill" data-sheet="telemetry">Telemetri</button>
+        <button class="sheet-pill" data-sheet="both">Semua</button>
+      </div>
+      <button class="sheet-pill" id="btn-sheet-collapse">▾ Lipat</button>
+    </div>
+
+    <div class="mobile-sheet-scroll">
+      <!-- LEFT FLOATING HUD: CONTROLS -->
+      <aside class="hud-panel hud-left">
+        <!-- Shared Velocity Sliders (with Magnetic Snap-to-Zero & Double-Click Reset) -->
+        <div class="card" id="card-vel-sliders">
+          <div class="card-title">
+            <span id="vel-card-heading">Perintah Kecepatan Body {B}</span>
+            <span class="mono" style="color:var(--emerald)">v<sub>x</sub>, v<sub>y</sub>, &omega;</span>
+          </div>
+
+          <div class="control-group">
+            <div class="control-header">
+              <span id="lbl-title-vx">Translasi Maju (v<sub>x</sub>)</span>
+              <span class="mono val-badge" id="lbl-vx">0.40 m/s</span>
+            </div>
+            <input type="range" id="sl-vx" min="-1.50" max="1.50" step="0.01" value="0.40" title="Klik ganda untuk reset ke 0.00" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-header">
+              <span id="lbl-title-vy">Translasi Samping (v<sub>y</sub>)</span>
+              <span class="mono val-badge" id="lbl-vy">0.00 m/s</span>
+            </div>
+            <input type="range" id="sl-vy" min="-1.50" max="1.50" step="0.01" value="0.00" title="Klik ganda untuk reset ke 0.00" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-header">
+              <span>Kecepatan Sudut (&omega;)</span>
+              <span class="mono val-badge" style="color:var(--indigo-light)" id="lbl-om">0.00 rad/s</span>
+            </div>
+            <input type="range" class="indigo-slider" id="sl-om" min="-6.00" max="6.00" step="0.01" value="0.00" title="Klik ganda untuk reset ke 0.00" />
+          </div>
+
+          <div class="kbd-hint">
+            <span>Gunakan <kbd>WASD</kbd> + <kbd>QE</kbd> untuk kemudi manual</span>
+            <span><kbd>2×Klik</kbd> lantai</span>
+          </div>
+        </div>
+
+        <!-- TAB 1 CONTROLS: Basic Kinematics Presets -->
+        <div class="card tab-ctrl" data-for="1 5">
+          <div class="card-title">Preset Gerak Dasar</div>
+          <div class="preset-grid">
+            <button class="preset-btn" data-preset="fwd">Maju Murni +v<sub>x</sub></button>
+            <button class="preset-btn" data-preset="left">Geser Samping +v<sub>y</sub></button>
+            <button class="preset-btn" data-preset="diag45">Serong 45&deg;</button>
+            <button class="preset-btn" data-preset="spin">Putar di Tempat</button>
+            <button class="preset-btn danger" style="grid-column: span 2;" data-preset="stop">Stop</button>
+          </div>
+        </div>
+
+        <!-- TAB 2 CONTROLS: Body-Earth Orientation & Trail -->
+        <div class="card tab-ctrl hidden" data-for="2 5">
+          <div class="card-title">Orientasi Frame &amp; Jejak Lintasan</div>
+          <div class="control-group">
+            <div class="control-header">
+              <span>Orientasi Awal / Sudut Hadap (&theta;)</span>
+              <span class="mono" style="color:var(--indigo-light)" id="lbl-theta">0&deg;</span>
+            </div>
+            <input type="range" class="indigo-slider" id="sl-theta" min="-180" max="180" step="1" value="0" />
+          </div>
+          <div class="preset-grid" style="margin-top:10px;">
+            <button class="preset-btn" data-preset="local_fwd">Uji Maju Lokal +v<sub>x</sub></button>
+            <button class="preset-btn" id="btn-clear-trail">Hapus Jejak</button>
+          </div>
+        </div>
+
+        <!-- TAB 3 CONTROLS: Wheel Limit & Saturation Policy -->
+        <div class="card tab-ctrl hidden" data-for="3 5">
+          <div class="card-title">Batas Kecepatan Roda &amp; Mode Saturasi</div>
+          <div class="control-group">
+            <div class="control-header">
+              <span>Batas Roda (&omega;<sub>max</sub>)</span>
+              <span class="mono" id="lbl-wmax">15.0 rad/s</span>
+            </div>
+            <input type="range" id="sl-wmax" min="5.0" max="35.0" step="0.5" value="15.0" />
+          </div>
+
+          <div class="radio-list" style="margin-top:9px;">
+            <label class="radio-item">
+              <input type="radio" name="sat-mode" value="ideal" />
+              <span>Tanpa Batas (Ideal Teoretis)</span>
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="sat-mode" value="clamp" />
+              <span>Clamping (Potong Langsung &mdash; Belok)</span>
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="sat-mode" value="scale" checked />
+              <span>Proportional Scaling (Arah Presisi)</span>
+            </label>
+          </div>
+
+          <button class="preset-btn danger" style="width:100%; margin-top:9px;" id="btn-overlimit">
+            Uji Perintah Over-Limit
+          </button>
+        </div>
+
+        <!-- TAB 4 CONTROLS: Simultaneous Translation-Rotation -->
+        <div class="card tab-ctrl hidden" data-for="4">
+          <div class="card-title">Skenario Translasi–Rotasi Simultan</div>
+          <div class="radio-list">
+            <label class="radio-item">
+              <input type="radio" name="sim4-mode" value="line_spin" checked />
+              <span>Lurus + Spin Konstan</span>
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="sim4-mode" value="orbit_center" />
+              <span>Orbit Melingkar + Hadap Pusat</span>
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="sim4-mode" value="square_spin" />
+              <span>Lintasan Persegi + Rotasi</span>
+            </label>
+            <label class="radio-item">
+              <input type="radio" name="sim4-mode" value="manual" />
+              <span>Manual Slider (Bebas)</span>
+            </label>
+          </div>
+
+          <div class="control-group" id="sim4-speed-group" style="margin-top:11px;">
+            <div class="control-header">
+              <span>Laju Translasi Skenario (|v|)</span>
+              <span class="mono" id="lbl-sim4-v">0.45 m/s</span>
+            </div>
+            <input type="range" id="sl-sim4-v" min="0.10" max="1.30" step="0.05" value="0.45" />
+          </div>
+
+          <div class="control-group" style="margin-top:9px;">
+            <div class="control-header">
+              <span>Batas Roda (&omega;<sub>max</sub>)</span>
+              <span class="mono" id="lbl-wmax-tab4">15.0 rad/s</span>
+            </div>
+            <input type="range" id="sl-wmax-tab4" min="5.0" max="35.0" step="0.5" value="15.0" />
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT FLOATING HUD: TELEMETRY -->
+      <aside class="hud-panel hud-right">
+        <!-- Feasibility Status Badge (with Alert Pulse & Shake on Saturation Trigger) -->
+        <div class="card tab-tel hidden" id="status-card" data-for="3 4 5">
+          <div class="status-banner" id="status-banner">FEASIBLE</div>
+          <div class="stat-row">
+            <span class="stat-label">Beban Roda Puncak</span>
+            <span class="stat-val mono" id="peak-load-txt">0.0%</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Simpangan Arah (&Delta;&theta;<sub>arah</sub>)</span>
+            <span class="stat-val mono" id="dir-err-txt">0.00&deg;</span>
+          </div>
+        </div>
+
+        <!-- Real-Time Wheel Speeds (Two-Way Hover Linked to 3D Mesh W1, W2, W3) -->
+        <div class="card">
+          <div class="card-title">
+            <span>Kecepatan &amp; Beban 3 Roda Omni</span>
+            <span class="mono" style="font-size:11px; color:var(--emerald)">rad/s &middot; RPM</span>
+          </div>
+
+          <div class="wheel-item" data-wheel="0">
+            <div class="wheel-top">
+              <span><b>Roda 1</b> (0&deg;)</span>
+              <span class="mono" id="w1-rad">0.00 rad/s</span>
+            </div>
+            <div class="wheel-top wheel-sub">
+              <span class="mono" id="w1-rpm">0.0 RPM</span>
+              <span class="mono" id="w1-pct">Beban: 0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" id="bar-w1"></div></div>
+          </div>
+
+          <div class="wheel-item" data-wheel="1">
+            <div class="wheel-top">
+              <span><b>Roda 2</b> (120&deg;)</span>
+              <span class="mono" id="w2-rad">0.00 rad/s</span>
+            </div>
+            <div class="wheel-top wheel-sub">
+              <span class="mono" id="w2-rpm">0.0 RPM</span>
+              <span class="mono" id="w2-pct">Beban: 0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" id="bar-w2"></div></div>
+          </div>
+
+          <div class="wheel-item" data-wheel="2">
+            <div class="wheel-top">
+              <span><b>Roda 3</b> (240&deg;)</span>
+              <span class="mono" id="w3-rad">0.00 rad/s</span>
+            </div>
+            <div class="wheel-top wheel-sub">
+              <span class="mono" id="w3-rpm">0.0 RPM</span>
+              <span class="mono" id="w3-pct">Beban: 0%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" id="bar-w3"></div></div>
+          </div>
+        </div>
+
+        <!-- TAB 1 & 5: Forward Kinematics Reconstruction -->
+        <div class="card tab-tel" data-for="1 5">
+          <div class="card-title">Rekonstruksi Forward Kinematics (FK)</div>
+          <div class="stat-row">
+            <span class="stat-label">v<sub>x</sub> Aktual (FK)</span>
+            <span class="stat-val mono" id="fk-vx">0.000 m/s</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">v<sub>y</sub> Aktual (FK)</span>
+            <span class="stat-val mono" id="fk-vy">0.000 m/s</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Resultan Linear |v|</span>
+            <span class="stat-val neutral mono" id="fk-vmag">0.000 m/s</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">&omega; Aktual (FK)</span>
+            <span class="stat-val indigo mono" id="fk-om">0.000 rad/s</span>
+          </div>
+        </div>
+
+        <!-- TAB 2 & 5: Body {B} vs Earth {E} & Round-Trip Error -->
+        <div class="card tab-tel hidden" data-for="2 5">
+          <div class="card-title">Body {B} vs Global Earth {E}</div>
+          <div class="stat-row">
+            <span class="stat-label">Lokal Body (v<sub>x</sub>, v<sub>y</sub>)</span>
+            <span class="stat-val neutral mono" id="loc-vel">0.000, 0.000 m/s</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Global Earth (X&#775;, Y&#775;)</span>
+            <span class="stat-val mono" id="glob-vel">0.000, 0.000 m/s</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Posisi Global (X, Y)</span>
+            <span class="stat-val neutral mono" id="glob-pos">0.00, 0.00 m</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Orientasi Global (&theta;)</span>
+            <span class="stat-val indigo mono" id="glob-th">0.0&deg;</span>
+          </div>
+
+          <div class="rt-box">
+            <div>
+              <div style="font-size:11px; font-weight:700; color:var(--text-main);">Round-Trip Reconstruction Error</div>
+              <div class="mono" style="font-size:10.5px; color:var(--text-muted);">|v<sub>input</sub> &minus; v<sub>FK(IK)</sub>|</div>
+            </div>
+            <div class="mono" style="font-size:12.5px; font-weight:800; color:var(--emerald);" id="err-rt">0.000000</div>
+          </div>
+        </div>
+
+        <!-- TAB 3 & 5: 2D Hexagonal Velocity Workspace -->
+        <div class="card tab-tel hidden" data-for="3 5">
+          <div class="card-title">
+            <span>Velocity Workspace (Heksagon)</span>
+            <span class="mono" style="font-size:11px; color:var(--emerald)">v<sub>x</sub> vs v<sub>y</sub></span>
+          </div>
+          <canvas id="workspace-canvas" width="310" height="192"></canvas>
+          <div class="ws-legend">
+            <span><i class="ws-dot" style="background:#10B981;"></i>Batas Feasible</span>
+            <span><i class="ws-dot" style="background:#94A3B8;"></i>Target Input</span>
+            <span><i class="ws-dot" style="background:#F43F5E;"></i>Saturasi</span>
+          </div>
+        </div>
+
+        <!-- TAB 4 & 5: Wheel Capacity Allocation & Automatic Warning -->
+        <div class="card tab-tel hidden" id="tab4-alloc-card" data-for="4 5">
+          <div class="card-title">Alokasi Kapasitas Roda</div>
+          <div class="stacked-bar">
+            <div class="seg-rot" id="seg-rot" style="width:0%"></div>
+            <div class="seg-trans" id="seg-trans" style="width:0%"></div>
+            <div class="seg-over" id="seg-over" style="width:0%"></div>
+          </div>
+
+          <div class="stat-row">
+            <span class="stat-label">Terpakai untuk Rotasi (&omega;)</span>
+            <span class="stat-val indigo mono" id="pct-rot">0.0%</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Sisa Ruang untuk Translasi</span>
+            <span class="stat-val mono" id="pct-avail-trans">100.0%</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Terpakai Translasi Saat Ini</span>
+            <span class="stat-val neutral mono" id="pct-used-trans">0.0%</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">Batas Laju Segala Arah (V<sub>iso</sub>)</span>
+            <span class="stat-val mono" id="val-viso">0.82 m/s</span>
+          </div>
+
+          <div class="alert-box hidden" id="tab4-warning">
+            <b>Peringatan Saturasi Aktuator!</b><br />
+            Kenaikan <b>&omega;</b> memakan jatah putaran roda hingga melampaui <b>&omega;<sub>max</sub></b>.
+          </div>
+          <div class="ok-note" id="tab4-ok">
+            Kapasitas aman untuk translasi–rotasi simultan tanpa saturasi.
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- FLOATING CAMERA VIEW SELECTOR -->
+  <div class="cam-dock">
+    <button class="cam-pill-btn active" data-cam="close">Kamera Dekat</button>
+    <button class="cam-pill-btn" data-cam="arena">Pandangan Arena</button>
+    <button class="cam-pill-btn" data-cam="top">Atas 2D</button>
+    <span class="cam-tip">1–5 Tab &middot; Spasi Pause &middot; R Reset</span>
+  </div>
+
+  <!-- MODAL PENDUKUNG: PARAMETER & PENURUNAN RUMUS LENGKAP -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap;">
+        <div>
+          <h3 style="font-size:15.5px; color:#F8FAFC;">Parameter Geometri &amp; Penurunan Matriks Kinematika</h3>
+          <p style="font-size:12px; color:#94A3B8; margin-top:2px;">Dimensi default diekstraksi presisi dari model CAD GrabCAD <code>Tri base.STEP</code></p>
+        </div>
+        <div style="display:flex; gap:7px;">
+          <button class="icon-btn" id="btn-reset-cad">Reset Ukuran CAD</button>
+          <button class="icon-btn" id="btn-close-modal">Tutup &times;</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+        <div class="formula-section" style="margin-bottom:0;">
+          <div class="control-header">
+            <span>Jari-jari Sasis (R)</span>
+            <span class="mono" style="color:var(--emerald)" id="lbl-R">0.199 m</span>
+          </div>
+          <input type="range" id="sl-R" min="0.100" max="0.320" step="0.001" value="0.1991" />
+        </div>
+        <div class="formula-section" style="margin-bottom:0;">
+          <div class="control-header">
+            <span>Jari-jari Roda Omni (r)</span>
+            <span class="mono" style="color:var(--emerald)" id="lbl-r">0.0545 m</span>
+          </div>
+          <input type="range" id="sl-r" min="0.030" max="0.095" step="0.0005" value="0.0545" />
+        </div>
+      </div>
+
+      <div class="formula-section">
+        <h4>1. Matriks Jacobian Inverse Kinematics (IK) &mdash; Body Twist ke Roda</h4>
+        <p>Dengan posisi sudut ketiga roda simetris &alpha;<sub>1</sub> = 0&deg;, &alpha;<sub>2</sub> = 120&deg;, &alpha;<sub>3</sub> = 240&deg; dan kendala gelinding murni sepanjang arah traksi tangensial roda:</p>
+        <div class="katex-box" data-katex="\begin{bmatrix} \omega_1 \\ \omega_2 \\ \omega_3 \end{bmatrix} = \frac{1}{r}\begin{bmatrix} -\sin 0^\circ & \cos 0^\circ & R \\ -\sin 120^\circ & \cos 120^\circ & R \\ -\sin 240^\circ & \cos 240^\circ & R \end{bmatrix} \begin{bmatrix} v_x \\ v_y \\ \omega \end{bmatrix} = \underbrace{\frac{1}{r}\begin{bmatrix} 0 & 1 & R \\ -\frac{\sqrt{3}}{2} & -\frac{1}{2} & R \\ \frac{\sqrt{3}}{2} & -\frac{1}{2} & R \end{bmatrix}}_{\mathbf{J}_{\text{IK}}} \begin{bmatrix} v_x \\ v_y \\ \omega \end{bmatrix}"></div>
+      </div>
+
+      <div class="formula-section">
+        <h4>2. Matriks Jacobian Forward Kinematics (FK) &mdash; Invers Analitik Eksak</h4>
+        <p>Karena kolom-kolom arah bersifat saling ortogonal, invers matriks <span class="mono">J_FK = J_IK⁻¹</span> diperoleh secara tertutup sehingga rekonstruksi bebas galat (<span class="mono">J_FK &middot; J_IK = I₃</span>):</p>
+        <div class="katex-box" data-katex="\begin{bmatrix} v_x \\ v_y \\ \omega \end{bmatrix} = \underbrace{r\begin{bmatrix} 0 & -\frac{1}{\sqrt{3}} & \frac{1}{\sqrt{3}} \\ \frac{2}{3} & -\frac{1}{3} & -\frac{1}{3} \\ \frac{1}{3R} & \frac{1}{3R} & \frac{1}{3R} \end{bmatrix}}_{\mathbf{J}_{\text{FK}} = \mathbf{J}_{\text{IK}}^{-1}} \begin{bmatrix} \omega_1 \\ \omega_2 \\ \omega_3 \end{bmatrix}"></div>
+      </div>
+
+      <div class="formula-section">
+        <h4>3. Matriks Rotasi Transformasi Body {B} &harr; Global Earth {E}</h4>
+        <p>Pemetaan kecepatan lokal sasis ke koordinat global menggunakan matriks ortogonal <span class="mono">R(&theta;) &isin; SO(2)</span> dengan <span class="mono">R⁻¹(&theta;) = Rᵀ(&theta;)</span>:</p>
+        <div class="katex-box" data-katex="\begin{bmatrix} \dot{X} \\ \dot{Y} \\ \dot{\theta} \end{bmatrix} = \underbrace{\begin{bmatrix} \cos\theta & -\sin\theta & 0 \\ \sin\theta & \cos\theta & 0 \\ 0 & 0 & 1 \end{bmatrix}}_{\mathbf{R}(\theta)} \begin{bmatrix} v_x \\ v_y \\ \omega \end{bmatrix}, \qquad \begin{bmatrix} v_x \\ v_y \\ \omega \end{bmatrix} = \mathbf{R}^T(\theta)\begin{bmatrix} \dot{X} \\ \dot{Y} \\ \dot{\theta} \end{bmatrix}"></div>
+      </div>
+
+      <div class="formula-section" style="margin-bottom:0;">
+        <h4>4. Evaluasi Numerik Matriks Aktif Saat Ini</h4>
+        <div class="matrix-pair mono">
+          <div class="num-mat-card">
+            <div style="font-size:11.5px; color:var(--emerald); font-weight:700;">J_IK (R, r aktif)</div>
+            <table id="tbl-jik"></table>
+          </div>
+          <div class="num-mat-card">
+            <div style="font-size:11.5px; color:var(--indigo-light); font-weight:700;">J_FK = J_IK⁻¹ (R, r aktif)</div>
+            <table id="tbl-jfk"></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+
+</html>

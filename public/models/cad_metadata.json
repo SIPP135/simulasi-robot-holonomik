@@ -1,0 +1,98 @@
+{
+  "sourceFile": "Tri base.STEP",
+  "cadSoftware": "SolidWorks 2024 (STEP AP203)",
+  "unitsOriginal": "mm",
+  "wheelRadius_m": 0.0545,
+  "wheelRadius_mm": 54.5,
+  "hubPlateRadius_mm": 50.0,
+  "rollerRadius_mm": 9.5,
+  "rollersPerWheel": 18,
+  "leverArmL_m": 0.1990541,
+  "leverArmL_mm": 199.0541,
+  "groundClearance_mm": 19.84,
+  "overallSize_mm": [
+    449.81,
+    486.22,
+    109.67
+  ],
+  "wheels": [
+    {
+      "id": 1,
+      "node": "wheel_1",
+      "label": "Roda 1 (Depan / Apex)",
+      "alpha_deg": 0.0,
+      "alpha_rad": 0.0,
+      "pivot_m": [
+        0.19905400276184082,
+        0.0,
+        0.054499998688697815
+      ],
+      "spinAxis_B": [
+        -1.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2,
+      "node": "wheel_2",
+      "label": "Roda 2 (Kiri-Belakang)",
+      "alpha_deg": 120.0,
+      "alpha_rad": 2.0943951023931953,
+      "pivot_m": [
+        -0.09952708333730698,
+        0.17238587141036987,
+        0.054499998688697815
+      ],
+      "spinAxis_B": [
+        0.5,
+        -0.8660254037844386,
+        0.0
+      ]
+    },
+    {
+      "id": 3,
+      "node": "wheel_3",
+      "label": "Roda 3 (Kanan-Belakang)",
+      "alpha_deg": 240.0,
+      "alpha_rad": 4.1887902047863905,
+      "pivot_m": [
+        -0.09952708333730698,
+        -0.17238593101501465,
+        0.05483999848365784
+      ],
+      "spinAxis_B": [
+        0.5,
+        0.8660254037844386,
+        0.0
+      ]
+    }
+  ],
+  "bomSummary": [
+    {
+      "part": "VIP WHEEL (Double-Row 18-Roller Omni)",
+      "qty": 3,
+      "spec": "\u00d8109.0 mm outer (r = 54.5 mm), width 37.5 mm"
+    },
+    {
+      "part": "Motor RS-775 + Gearbox 219",
+      "qty": 3,
+      "spec": "DC Brushed RS-775 + Planetary/Spur Gearhead"
+    },
+    {
+      "part": "Rangka Hollow Aluminium 10\u00d720 mm",
+      "qty": 9,
+      "spec": "Segitiga sama sisi luar (~366 mm) & dalam (~215 mm)"
+    },
+    {
+      "part": "Bearing Block + Ball Bearing 68/61901",
+      "qty": 3,
+      "spec": "Pillow block penyangga poros roda L = 199.05 mm"
+    },
+    {
+      "part": "Shaft + Brass Coupling + Shaft Key",
+      "qty": 3,
+      "spec": "Transmisi koaksial radial 120\u00b0 simetris"
+    }
+  ]
+}

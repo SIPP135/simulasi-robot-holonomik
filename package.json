@@ -1,0 +1,13 @@
+{
+  "name": "tri-base-kinematics-3d",
+  "version": "1.0.0",
+  "description": "Platform Pembelajaran Interaktif 3D Kinematika Robot Omni 3-Roda (Tri Base.STEP)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "katex": "^0.16.11",
+    "three": "^0.170.0"
+  }
+}
