@@ -30,11 +30,19 @@ jobs:
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Install dependencies
-        run: npm install
+      - name: Clean stale node_modules and install dependencies
+        run: |
+          rm -rf node_modules
+          npm install
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Verify dist output
+        run: |
+          test -f dist/index.html
+          test -f dist/models/tri_base.glb
+          ls -lh dist dist/models
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

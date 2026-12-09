@@ -65,3 +65,26 @@ console.log(`    Pure Spin Limit omega_B,max = ${cap0.omegaBMax.toFixed(4)} rad/
 console.log(`    rho = 0.00 (Hexagon)        : V_iso = ${cap0.vIsoAtOmega.toFixed(4)} m/s, V_peak = ${cap0.vPeakAtOmega.toFixed(4)} m/s`);
 console.log(`    rho = 0.33 (Triangle Knee)  : V_iso = ${capKnee.vIsoAtOmega.toFixed(4)} m/s, V_peak = ${capKnee.vPeakAtOmega.toFixed(4)} m/s`);
 console.log(`    rho = 0.70 (Equil. Triangle): V_iso = ${cap70.vIsoAtOmega.toFixed(4)} m/s, V_peak = ${cap70.vPeakAtOmega.toFixed(4)} m/s`);
+
+// 6. Audit built dist/ bundle for GitHub Pages relative subpath compatibility
+const distDir = path.join(__dirname, "dist");
+if (fs.existsSync(path.join(distDir, "index.html"))) {
+  const distHtml = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+  const refs = [...distHtml.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map((m) => m[1]);
+  const badRefs = refs.filter((r) => r.startsWith("/"));
+  const missingRefs = refs.filter((r) => !fs.existsSync(path.resolve(distDir, r)));
+  const cssRel = refs.find((r) => r.endsWith(".css"));
+  let badFonts = [];
+  let fontCount = 0;
+  if (cssRel) {
+    const cssText = fs.readFileSync(path.resolve(distDir, cssRel), "utf8");
+    const fontRefs = [...cssText.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1].replace(/["']/g, ""));
+    fontCount = fontRefs.length;
+    badFonts = fontRefs.filter((f) => f.startsWith("/"));
+  }
+  const hasGlb = fs.existsSync(path.join(distDir, "models/tri_base.glb"));
+  console.log(`[6] GitHub Pages dist/ Audit: refs=${refs.join(", ")}, badLeadingSlash=${badRefs.length}, missing=${missingRefs.length}, cssFonts=${fontCount}, badFonts=${badFonts.length}, glbInDist=${hasGlb}`);
+  if (badRefs.length || missingRefs.length || badFonts.length || !hasGlb) {
+    throw new Error("dist/ GitHub Pages relative asset audit failed!");
+  }
+}
